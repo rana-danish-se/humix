@@ -1,8 +1,6 @@
 import { DEFAULT_MODELS, LLMRequest, LLMResponse } from "./types";
 import { httpError, parseModelJson, REQUEST_TIMEOUT_MS } from "./shared";
 
-const LITE_MODEL = "gemini-3.5-flash-lite";
-
 export async function callGemini(request: LLMRequest, model: string = DEFAULT_MODELS.gemini): Promise<LLMResponse> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new Error("GEMINI_API_KEY environment variable is not set");
@@ -12,6 +10,8 @@ export async function callGemini(request: LLMRequest, model: string = DEFAULT_MO
     temperature: request.temperature ?? 0.2,
     maxOutputTokens: Math.min(Math.max(request.maxTokens ?? 1200, 128), 4500),
   };
+  // Short comments don't need deep reasoning. Low thinking keeps replies fast.
+  if (/gemini-3/.test(modelName)) generationConfig.thinkingConfig = { thinkingLevel: "low" };
   if (request.responseFormat === "json") generationConfig.responseMimeType = "application/json";
   const requestBody: Record<string, unknown> = { contents: [{ parts: [{ text: request.userPrompt }] }], generationConfig };
   if (request.systemPrompt?.trim()) requestBody.systemInstruction = { parts: [{ text: request.systemPrompt }] };
@@ -24,13 +24,15 @@ export async function callGemini(request: LLMRequest, model: string = DEFAULT_MO
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
 
-  let activeModel = modelName;
+  // Falling back to another model is the caller's job (callChain / callModel).
   let response = await send(modelName);
-  // Free-tier quotas are per model, so a busy or rate-limited model can hand over to the lite one.
-  if (!response.ok && (response.status === 503 || response.status === 429) && modelName !== LITE_MODEL) {
-    console.warn(`Gemini model ${modelName} returned ${response.status}. Falling back to ${LITE_MODEL}...`);
-    activeModel = LITE_MODEL;
-    response = await send(LITE_MODEL);
+  if (!response.ok && response.status === 400 && generationConfig.thinkingConfig) {
+    // Some models reject the thinking setting. Retry once without it.
+    const errorText = await response.clone().text().catch(() => "");
+    if (/thinking/i.test(errorText)) {
+      delete generationConfig.thinkingConfig;
+      response = await send(modelName);
+    }
   }
   if (!response.ok) throw await httpError(response, "Gemini");
 
@@ -43,6 +45,6 @@ export async function callGemini(request: LLMRequest, model: string = DEFAULT_MO
     text: rawText,
     parsedJson: request.responseFormat === "json" ? parseModelJson(rawText, "Gemini") : undefined,
     providerUsed: "gemini",
-    modelUsed: activeModel,
+    modelUsed: modelName,
   };
 }

@@ -1,11 +1,11 @@
 module.exports = class HumixProvider {
   constructor(options = {}) { this.config = options.config || {}; }
-  id() { return `humix:${this.config.provider || 'collaborative'}`; }
+  id() { return `humix:${this.config.provider || 'auto'}`; }
   async callApi(prompt) {
     const base = process.env.HUMIX_BASE_URL || 'http://localhost:3000';
     const response = await fetch(`${base}/api/eval`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ testCaseId: prompt.trim(), provider: this.config.provider || 'collaborative' }),
+      body: JSON.stringify({ testCaseId: prompt.trim(), provider: this.config.provider || 'auto' }),
       signal: AbortSignal.timeout(240000),
     });
     const result = await response.json();

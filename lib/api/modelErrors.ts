@@ -44,7 +44,7 @@ export function modelErrorResponse(error: unknown) {
     }
     const reasons = error.errors.map(providerFailureReason).join("; ");
     return NextResponse.json(
-      { error: `Both AI providers are unavailable (${reasons}). Wait a moment then try again, or switch models.`, code: "MODEL_UNAVAILABLE" },
+      { error: `The free AI models are busy or out of quota (${reasons}). Wait a minute and try again.`, code: "MODEL_UNAVAILABLE" },
       { status: 503 }
     );
   }
@@ -54,8 +54,8 @@ export function modelErrorResponse(error: unknown) {
   );
 }
 
-// Voice samples (max 5) and recent comments (max 12), each at most 700 characters.
+// Voice samples (max 8: manual samples plus recent picks) and recent comments (max 12), each at most 700 characters.
 export function validWritingLists(voiceSamples: unknown, recentComments: unknown): boolean {
-  return [voiceSamples, recentComments].every((items, index) => Array.isArray(items) && items.length <= (index === 0 ? 5 : 12) &&
+  return [voiceSamples, recentComments].every((items, index) => Array.isArray(items) && items.length <= (index === 0 ? 8 : 12) &&
     items.every((item: unknown) => typeof item === "string" && item.length <= 700));
 }

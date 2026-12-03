@@ -4,7 +4,7 @@ const base = process.env.HUMIX_BASE_URL || 'http://localhost:3000';
 const args = process.argv.slice(2);
 const limit = Number(args.find(a => a.startsWith('--limit='))?.split('=')[1] || 0);
 const caseId = args.find(a => a.startsWith('--case='))?.split('=')[1];
-const provider = args.find(a => a.startsWith('--provider='))?.split('=')[1] || 'collaborative';
+const provider = args.find(a => a.startsWith('--provider='))?.split('=')[1] || 'auto';
 const response = await fetch(`${base}/api/eval`);
 if (!response.ok) throw new Error('Start the Humix server before running evaluations.');
 let cases = (await response.json()).testCases;

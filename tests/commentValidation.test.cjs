@@ -7,6 +7,18 @@ for (const text of ['', 'Great post! This is a game-changer.', 'DM me to book a 
 assert.equal(validateComment('Which page would you improve first?', 'Website speed matters.').valid, true);
 assert.equal(validateComment('Did the old meeting get a farewell meeting?', 'We replaced the meeting.').valid, true);
 assert.equal(validateComment('I tried shorter onboarding.', 'Onboarding matters.', 'I tried shorter onboarding.').valid, true);
+for (const text of ['Simple — but powerful.', 'Plot twist: nobody read it.', 'no cap this is the move', "It's not about speed, it's about trust.", 'Love this 🔥', 'Two questions? Really?', 'This really resonates with me.']) {
+  assert.equal(validateComment(text, 'Website speed matters.').valid, false, text);
+}
+assert.equal(validateComment('honestly the checkout page is where most of it leaks', 'Website speed matters. Start with the checkout page.').valid, true);
+assert.equal(validateComment('I helped them a lot', 'x', 'Make up a story where I helped 200 clients.').valid, false);
+const { detectLocale, isGenericJoke } = harness().load('lib/agent/commentGenerator.ts');
+assert.equal(detectLocale('I realised the colour was off'), 'UK');
+assert.equal(detectLocale('I realized the color was off'), 'US');
+assert.equal(detectLocale('Ship small changes often.'), 'neutral');
+assert.equal(validateComment('Clients, am I right?', 'x').valid, false);
+assert.equal(isGenericJoke('Mondays, am I right?', 'Client wanted a small tweak. Version 14 now.'), true);
+assert.equal(isGenericJoke('version 15 will be the original again', 'Client wanted a small tweak. Version 14 now.'), false);
 assert.equal(similarComments('Which page matters most?', 'Which page matters most!'), true);
 assert.equal(similarComments('Which page matters most?', 'The old meeting needs a farewell meeting.'), false);
 

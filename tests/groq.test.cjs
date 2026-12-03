@@ -12,6 +12,7 @@ const ok = content => ({ ok: true, json: async () => ({ model: "openai/gpt-oss-1
     .callGroq({ systemPrompt: "test", userPrompt: "hello", responseFormat: "json" });
   assert.equal(payload.model, "openai/gpt-oss-120b");
   assert.equal(payload.response_format.type, "json_object");
+  assert.equal(payload.reasoning_effort, "low"); // short comments don't need long reasoning
   assert.equal(res.parsedJson.status, "ok");
   assert.equal(res.providerUsed, "groq");
 

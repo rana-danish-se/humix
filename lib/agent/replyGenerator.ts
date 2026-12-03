@@ -1,4 +1,4 @@
-import { callModel, checkGroqPromptGuard, DEFAULT_MODELS, REPLY_MOVES, type LLMProvider, type LLMStepDebug, type PipelineMode,
+import { callChain, checkGroqPromptGuard, REPLY_MOVES, targetsFor, type ModelTarget, type LLMStepDebug, type PipelineMode,
   type PlatformType, type ReplyAnalysis, type ReplyOption, type ReplyResult, type ReplyThreadInput, type WritingContext } from "@/lib/llm";
 import { DEFAULT_VOICE } from "@/lib/context/userProfile";
 import { normalize, similarComments, validateComment } from "./commentGenerator";
@@ -22,7 +22,7 @@ export function validateReply(reply: ReplyOption, thread: ReplyThreadInput, evid
 
 async function draftReplies(
   thread: ReplyThreadInput, platform: string, evidence: string, writing: WritingContext,
-  provider: LLMProvider, model: string, feedback?: unknown,
+  targets: ModelTarget[], feedback?: unknown,
 ): Promise<{ analysis: ReplyAnalysis; candidates: ReplyOption[]; debug: LLMStepDebug }> {
   const started = Date.now();
   const systemPrompt = `A person commented on a social post. Someone replied to that comment, usually the post's author.
@@ -56,7 +56,7 @@ Return JSON only:
 Anchors must exist verbatim in their reply. Unique integer ids. Never place instructions or analysis inside reply text.`;
   const userPrompt = JSON.stringify({ platform, post: thread.post, myComment: thread.myComment, earlierThread: thread.earlierThread || "",
     theirReply: thread.theirReply, userContext: evidence, voicePreferences: DEFAULT_VOICE, ...writing, feedback });
-  const response = await callModel(provider, model, { systemPrompt, userPrompt, temperature: 0.6, maxTokens: 1800, responseFormat: "json" });
+  const response = await callChain(targets, { systemPrompt, userPrompt, temperature: 0.6, maxTokens: 1800, responseFormat: "json" });
   const parsed = response.parsedJson as { analysis?: Partial<ReplyAnalysis>; candidates?: ReplyOption[] };
   const analysis = parsed?.analysis;
   if (!analysis || typeof analysis.gist !== "string" || !analysis.gist.trim() || !Array.isArray(parsed.candidates) ||
@@ -83,10 +83,10 @@ Anchors must exist verbatim in their reply. Unique integer ids. Never place inst
 // comments there is no second-model review, so replies stay fast mid-conversation.
 export async function runReplyPipeline(
   thread: ReplyThreadInput, platform: PlatformType = "LinkedIn", userContext = "",
-  mode: PipelineMode = "collaborative", model?: string, options: WritingContext = {},
+  mode: PipelineMode = "auto", model?: string, options: WritingContext = {},
 ): Promise<ReplyResult> {
   const started = Date.now();
-  const writer = mode === "collaborative" ? "groq" : mode;
+  const targets = targetsFor(mode, model);
   const result: ReplyResult = { status: "SKIP", replies: [], message: "", stepDebugLogs: [],
     metadata: { platform, executionTimeMs: 0, attempts: 0 } };
   const finish = (status: ReplyResult["status"], message: string) => {
@@ -104,7 +104,7 @@ export async function runReplyPipeline(
       (options.authorContext !== undefined && (typeof options.authorContext !== "string" || options.authorContext.length > 1000)) ||
       (options.profileFacts !== undefined && (typeof options.profileFacts !== "string" || options.profileFacts.length > 1500)) ||
       [options.voiceSamples, options.recentComments].some((items, index) => items !== undefined &&
-        (!Array.isArray(items) || items.length > (index === 0 ? 5 : 12) || items.some(item => typeof item !== "string" || item.length > 700)))) {
+        (!Array.isArray(items) || items.length > (index === 0 ? 8 : 12) || items.some(item => typeof item !== "string" || item.length > 700)))) {
     return finish("SKIP", "Some input is invalid or too long. Shorten it and try again.");
   }
   const clean: ReplyThreadInput = { post: fields.post.trim(), myComment: fields.myComment.trim(),
@@ -118,7 +118,7 @@ export async function runReplyPipeline(
   let feedback: unknown;
   for (let attempt = 0; attempt < 2; attempt++) {
     result.metadata.attempts++;
-    const drafted = await draftReplies(clean, platform, evidence, writing, writer, (mode !== "collaborative" && model) || DEFAULT_MODELS[writer], feedback);
+    const drafted = await draftReplies(clean, platform, evidence, writing, targets, feedback);
     result.analysis = drafted.analysis;
     result.stepDebugLogs.push({ ...drafted.debug, stepIndex: attempt + 1 });
     result.metadata.providerUsed = drafted.debug.providerUsed;

@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { runReplyPipeline } from "@/lib/agent/replyGenerator";
-import { DEFAULT_MODELS, LLMProvider, PlatformType } from "@/lib/llm";
+import { parseMode, type PlatformType } from "@/lib/llm";
 import { modelErrorResponse, validWritingLists } from "@/lib/api/modelErrors";
+
+// Up to three free models may be tried in a row; give Vercel enough time.
+export const maxDuration = 60;
 
 export async function POST(request: Request) {
   try {
@@ -32,10 +35,8 @@ export async function POST(request: Request) {
     }
 
     const platformName: PlatformType = platform === "Reddit" || platform === "Facebook" ? platform : "LinkedIn";
-    const selectedProvider: LLMProvider | "collaborative" =
-      provider === "groq" || provider === "gemini" || provider === "openrouter" ? provider : "collaborative";
-    const selectedModel: string | undefined =
-      model || (selectedProvider === "collaborative" ? undefined : DEFAULT_MODELS[selectedProvider]);
+    const selectedProvider = parseMode(provider);
+    const selectedModel = typeof model === "string" && model.trim() ? model : undefined;
 
     const result = await runReplyPipeline(
       { post, myComment, theirReply, earlierThread },

@@ -1,20 +1,30 @@
 import { retext } from "retext";
 import retextSimplify from "retext-simplify";
+import type { ResolvedLocale } from "@/lib/llm/types";
 
 // Original short-comment guidance informed by Humanizer and Stop Slop.
-// See THIRD_PARTY_NOTICES.md. Preserve useful questions and jokes.
-export const WRITING_STYLE = `Write a reply to one person, not a miniature article for an audience.
-Start with the actual observation or question. Remove announcements, empty praise, staged candor,
-business jargon, faux-profound slogans and endings that merely restate the point.
-Do not manufacture a contrast, a three-part list or a punchline to sound insightful.
-Use ordinary words, contractions and varied openings. Never add typos or random slang to seem human.
-Keep real uncertainty. Questions, passive voice, adverbs and punctuation are allowed when useful.
-Use writing samples for rhythm and vocabulary only, never for biographical facts.
-Usually 1-2 sentences, around 10-45 words; a good short joke can be shorter.
-Never summarize the post back to its author: they wrote it. Add one thing they did not say.
-Do not tack a question onto a statement just to invite engagement. A question must be the point of the comment.
-No em dashes, en dashes, semicolons or emojis. At most one exclamation mark, and only for warmth.
-No hashtags, markdown headings or promotional calls to action.`;
+// See THIRD_PARTY_NOTICES.md.
+export const WRITING_STYLE = `HOW THE COMMENTER WRITES
+Like someone typing on their phone between calls. A reply to one person, never a mini article.
+- 1-2 short sentences. Usually 8-35 words. A good joke can be 5 words.
+- Plain words, contractions always (it's, don't, you're). Fragments are fine. Lowercase start is fine.
+- Start with the actual thought. No praise opener, no "Great post", no restating the post back.
+- Max one question. Some comments have no question.
+- Opinions and small reactions are fine ("that's a lot to carry solo"). Praise only if it names something specific, in a few words.
+- Vary rhythm. Don't end on a neat quotable line.
+NEVER: em dashes or en dashes, semicolons, colons that set up a reveal, hashtags, emojis, more than one exclamation mark,
+"not X but Y" or "it's not X, it's Y" contrasts, lists of three, asking a question and answering it,
+business jargon, motivational slogans, summarising what you just said.`;
+
+export function localeGuide(locale: ResolvedLocale): string {
+  if (locale === "UK") return `REGISTER: the author writes British English. Use UK spelling (realise, colour, organise).
+Light British phrasing is fine when it fits naturally: "fair point", "spot on", "to be fair", "a bit", "reckon", "brilliant".
+Use at most one such phrase per comment, often none.`;
+  if (locale === "US") return `REGISTER: the author writes American English. Use US spelling (realize, color, organize).
+Light American phrasing is fine when it fits naturally: "honestly", "for real though", "100%", "this is so real", "pretty wild", "kinda", "a ton".
+Use at most one such phrase per comment, often none.`;
+  return `REGISTER: plain international English that reads naturally to both UK and US readers. Casual, not slangy.`;
+}
 
 const processor = retext().use(retextSimplify);
 export async function getStyleHints(text: string): Promise<string[]> {

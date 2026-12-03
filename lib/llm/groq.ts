@@ -10,7 +10,7 @@ export async function callGroq(request: LLMRequest, model: string = DEFAULT_MODE
   // Only enable response_format json_object for models known to support it cleanly
   const jsonMode = request.responseFormat === "json" && !modelSlug.includes("gpt-oss-20b");
   const result = await openAIChat("Groq", GROQ_URL, { Authorization: `Bearer ${apiKey}` }, modelSlug, request,
-    { defaultTemperature: 0.2, jsonMode });
+    { defaultTemperature: 0.2, jsonMode, extra: /gpt-oss/.test(modelSlug) ? { reasoning_effort: "low" } : undefined });
   return {
     text: result.text,
     parsedJson: request.responseFormat === "json" ? parseModelJson(result.text, "Groq") : undefined,

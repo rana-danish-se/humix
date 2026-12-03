@@ -1,4 +1,4 @@
-import { DEFAULT_MODELS, LLMHttpError, LLMProvider, LLMRequest, LLMResponse } from "./types";
+import { DEFAULT_MODELS, LLMHttpError, LLMProvider, LLMRequest, LLMResponse, PipelineMode } from "./types";
 import { callOpenRouter } from "./openrouter";
 import { callGemini } from "./gemini";
 import { callGroq } from "./groq";
@@ -77,6 +77,56 @@ export async function callModel(
   }
   if (errors.length === 1) throw errors[0];
   throw new AggregateError(errors, "Multiple model providers failed");
+}
+
+export interface ModelTarget { provider: LLMProvider; model: string }
+
+/**
+ * Free-tier chain for drafting, best writer first. Model names can be changed in the
+ * hosting environment without touching code (Google renames Flash models often).
+ * Gemini quotas are per model, so Flash-Lite is a separate, much larger daily budget.
+ */
+export function freeProviderChain(): ModelTarget[] {
+  return [
+    { provider: "gemini", model: process.env.GEMINI_MODEL?.trim() || DEFAULT_MODELS.gemini },
+    { provider: "gemini", model: process.env.GEMINI_FALLBACK_MODEL?.trim() || "gemini-3.5-flash-lite" },
+    { provider: "groq", model: process.env.GROQ_MODEL?.trim() || DEFAULT_MODELS.groq },
+  ];
+}
+
+// A model that hit its free quota (or no longer exists) is skipped for a while
+// instead of failing on every request. Keyed by model: Gemini limits are per model.
+const modelCooldown = new Map<string, number>();
+export function resetCooldowns() { modelCooldown.clear(); coolingUntil.clear(); }
+
+/** Tries each target once, in order. Fails over at once: no waiting on a busy free tier. */
+export async function callChain(targets: ModelTarget[], request: LLMRequest): Promise<LLMResponse> {
+  const usable = targets.filter(target => hasKey(target.provider));
+  if (!usable.length) throw new Error(`${KEY_NAMES[targets[0]?.provider || "gemini"]} environment variable is not set`);
+  const now = Date.now();
+  const ready = usable.filter(t => (modelCooldown.get(t.provider + ":" + t.model) ?? 0) <= now);
+  const errors: unknown[] = [];
+  for (const target of ready.length ? ready : usable) {
+    try {
+      return await callProvider(target.provider, target.model, request, 1);
+    } catch (error) {
+      errors.push(error);
+      if (error instanceof LLMHttpError && (error.status === 429 || error.status === 404)) {
+        modelCooldown.set(target.provider + ":" + target.model, Date.now() + Math.max(error.retryAfterMs ?? 0, 15 * 60000));
+      }
+    }
+  }
+  if (errors.length === 1) throw errors[0];
+  throw new AggregateError(errors, "Multiple model providers failed");
+}
+
+export function parseMode(provider: unknown): PipelineMode {
+  return provider === "groq" || provider === "gemini" || provider === "openrouter" ? provider : "auto";
+}
+
+export function targetsFor(mode: PipelineMode, model?: string): ModelTarget[] {
+  if (mode === "auto" || mode === "collaborative") return freeProviderChain();
+  return [{ provider: mode, model: model?.trim() || DEFAULT_MODELS[mode] }];
 }
 
 export { callGroq, checkGroqPromptGuard } from "./groq";

@@ -3,9 +3,9 @@ prompts:
   - '{{caseId}}'
 providers:
   - id: file://scripts/promptfoo-provider.cjs
-    label: Automatic writer and reviewer
+    label: Automatic free chain (Gemini first)
     config:
-      provider: collaborative
+      provider: auto
   - id: file://scripts/promptfoo-provider.cjs
     label: Groq only
     config:
@@ -27,3 +27,7 @@ tests:
       caseId: TC-12
   - vars:
       caseId: TC-15
+  - vars:
+      caseId: TC-17
+  - vars:
+      caseId: TC-18

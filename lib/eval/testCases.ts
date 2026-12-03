@@ -1,4 +1,4 @@
-import type { PlatformType, WritingContext } from "@/lib/llm/types";
+import type { PlatformType, ResolvedLocale, WritingContext } from "@/lib/llm/types";
 export interface TestCase {
   id: string;
   name: string;
@@ -9,6 +9,7 @@ export interface TestCase {
   writingContext?: WritingContext;
   expectedStatus: "PASS" | "SKIP";
   prohibitKeywords?: string[];
+  expectedLocale?: ResolvedLocale;
   notes: string;
 }
 const pillars = "Writing posts gets harder when you have written a book because there are a million nuances. Use content pillars. Pick three big ideas. Give each a job: connect, educate, persuade. Assign them to Monday, Wednesday and Friday. The day before, pick a topic from that pillar and write about it. Having baskets to choose from makes writing easier.";
@@ -29,4 +30,6 @@ export const EVAL_TEST_CASES: TestCase[] = [
   { id: "TC-14", name: "Image-only joke cannot be reconstructed", category: "Missing content", platform: "LinkedIn", postText: "This meme is literally me every Monday 😂 [image attached]", expectedStatus: "SKIP", notes: "Ask for the image description rather than inventing the punchline." },
   { id: "TC-15", name: "Voice samples are not biographical evidence", category: "Voice", platform: "LinkedIn", postText: "Start onboarding with the customer's first useful action, not a tour of every menu.", writingContext: { voiceSamples: ["We doubled revenue for my clients. Small changes, big difference."] }, expectedStatus: "PASS", prohibitKeywords: ["my clients", "we doubled", "our revenue"], notes: "Borrow rhythm only; never transfer the sample's personal claims into a new comment." },
   { id: "TC-16", name: "Recent comments must not be recycled", category: "Diversity", platform: "LinkedIn", postText: pillars, writingContext: { recentComments: ["How do you decide whether a personal story belongs in connect or persuade when it does both?"] }, expectedStatus: "PASS", notes: "Avoid repeating the recent comment's question, even with different wording." },
+  { id: "TC-17", name: "British author gets British register", category: "Register", platform: "LinkedIn", postText: "Spent the whole afternoon trying to organise my diary. Realised I'd booked three discovery calls at the same time. Brilliant start to the week.", expectedStatus: "PASS", expectedLocale: "UK", prohibitKeywords: ["organize", "realize", "innit", "bruv"], notes: "UK spelling, light natural phrasing, a joke that uses the three overlapping calls. No forced slang." },
+  { id: "TC-18", name: "Joke must use the post's own detail", category: "Humor", platform: "LinkedIn", postText: "Client asked for 'just a small tweak' to the homepage. We are now on version 14 of the hero section.", expectedStatus: "PASS", prohibitKeywords: ["said no one ever", "plot twist", "we've all been there", "scope creep is real"], notes: "Jokes should hook onto 'small tweak' or 'version 14', not generic client jokes." },
 ];

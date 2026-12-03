@@ -1,6 +1,9 @@
 export type LLMProvider = "groq" | "gemini" | "openrouter";
-export type PipelineMode = LLMProvider | "collaborative";
+/** "auto" walks the free provider chain. "collaborative" is the old name for it. A provider name forces that provider. */
+export type PipelineMode = LLMProvider | "auto" | "collaborative";
 export type PlatformType = "LinkedIn" | "Reddit" | "Facebook";
+export type Locale = "auto" | "UK" | "US";
+export type ResolvedLocale = "UK" | "US" | "neutral";
 export interface LLMRequest {
   systemPrompt: string;
   userPrompt: string;
@@ -18,7 +21,7 @@ export interface LLMResponse {
 }
 export const DEFAULT_MODELS: Record<LLMProvider, string> = {
   groq: "openai/gpt-oss-120b",
-  gemini: "gemini-3.7-flash",
+  gemini: "gemini-3.8-flash",
   openrouter: "nvidia/nemotron-3-ultra-550b-a55b:free",
 };
 export class LLMHttpError extends Error {
@@ -33,6 +36,8 @@ export interface WritingContext {
   authorContext?: string;
   // Standing true facts the user saved about themselves. Evidence for firsthand claims.
   profileFacts?: string;
+  // Author's English. "auto" guesses from the post's spelling.
+  locale?: Locale;
 }
 export interface PostAnalysisResult {
   coreIdea: string;
@@ -50,6 +55,10 @@ export interface CommentOption {
   text: string;
   anchor: string;
   contribution: string;
+}
+export interface RejectedDraft {
+  text: string;
+  issues: string[];
 }
 export interface CandidateBatch {
   analysis: PostAnalysisResult;
@@ -94,11 +103,15 @@ export interface PipelineResult {
   analysis?: PostAnalysisResult;
   message: string;
   review?: BatchReview;
+  // Drafts the local checks threw out, shown under "Details".
+  rejected: RejectedDraft[];
   stepDebugLogs: LLMStepDebug[];
   promptGuard?: { status: "checked" | "unavailable"; isAttack: boolean; score: number };
   metadata: {
     platform: PlatformType;
     pipelineMode: PipelineMode;
+    locale?: ResolvedLocale;
+    playful?: boolean;
     providerUsed?: LLMProvider;
     modelUsed?: string;
     criticProviderUsed?: LLMProvider;

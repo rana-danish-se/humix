@@ -59,7 +59,7 @@ export default function ReplyForm({ thread, onThreadChange, platform, provider, 
         method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
         body: JSON.stringify({ post: thread.post, myComment: thread.myComment, theirReply: thread.theirReply, earlierThread: thread.earlier,
           context: thread.context, authorContext, profileFacts, voiceSamples, recentComments, platform,
-          provider, model: provider === "collaborative" ? undefined : model }),
+          provider, model: provider === "auto" ? undefined : model }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not draft replies.");
@@ -122,7 +122,7 @@ export default function ReplyForm({ thread, onThreadChange, platform, provider, 
           </div>
         </div>
       </article>)}
-      <p className="text-xs text-slate-500">Replies get one writer pass and code checks, not the second-model review that new comments get. Read before you send. {(result.metadata.executionTimeMs / 1000).toFixed(1)}s · {result.metadata.modelUsed || "Not run"}</p>
+      <p className="text-xs text-slate-500">One AI pass plus rule checks. Read before you send. {(result.metadata.executionTimeMs / 1000).toFixed(1)}s · {result.metadata.modelUsed || "Not run"}</p>
     </section>}
   </>;
 }
